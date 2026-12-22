@@ -2350,6 +2350,77 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     showToast(`Exported ${recordsToExport.length} records to CSV.`, 'success');
   }
 
+  function downloadTemplateExcel() {
+    if (typeof XLSX === 'undefined') {
+      showToast('Excel library not loaded.', 'error');
+      return;
+    }
+    const headers = [
+      'Serial Number',
+      'Invoice Number',
+      'Model Name',
+      'Customer Name',
+      'Vendor Name',
+      'Vehicle Number',
+      'Transporter Name',
+      'Invoice Date',
+      'LR Number',
+      'Scan Date',
+      'Scan Time',
+      'Delivered Date',
+      'Duplicate'
+    ];
+    const ws = XLSX.utils.aoa_to_sheet([headers]);
+    ws['!cols'] = headers.map((h) => ({ wch: Math.max(h.length + 6, 18) }));
+
+    const guideRows = [
+      ['Column Name', 'Required?', 'Format / Notes', 'Example Value'],
+      ['Serial Number', 'Yes', 'Unique unit serial / barcode', 'SN20260001'],
+      ['Invoice Number', 'Recommended', 'Invoice / bill number', 'INV20260001'],
+      ['Model Name', 'Optional', 'Product model / SKU', 'MODEL-X'],
+      ['Customer Name', 'Optional', 'Customer / consignee name', 'Example Customer'],
+      ['Vendor Name', 'Optional', 'Supplier / vendor name (can leave blank)', 'Example Vendor'],
+      ['Vehicle Number', 'Optional', 'Truck / lorry registration number', 'KA01AB1234'],
+      ['Transporter Name', 'Optional', 'Logistics / carrier company', 'Example Logistics'],
+      ['Invoice Date', 'Optional', 'DD-MM-YYYY (Excel dates also supported)', '25-08-2026'],
+      ['LR Number', 'Optional', 'LR / docket / CN number', 'LR/2026-001'],
+      ['Scan Date', 'Optional', 'DD-MM-YYYY', '01-09-2026'],
+      ['Scan Time', 'Optional', 'HH:MM:SS (24-hour)', '11:28:29'],
+      ['Delivered Date', 'Optional', 'DD-MM-YYYY (leave blank if Pending)', '03-09-2026'],
+      ['Duplicate', 'Optional', '0 = Unique, 1 = Duplicate (default 0)', '0']
+    ];
+    const guideWs = XLSX.utils.aoa_to_sheet(guideRows);
+    guideWs['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 42 }, { wch: 22 }];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Dispatch Export');
+    XLSX.utils.book_append_sheet(wb, guideWs, 'Instructions & Example');
+
+    XLSX.writeFile(wb, 'Serial_WMS_Upload_Template.xlsx');
+    showToast('Downloaded blank Excel upload template (.xlsx).', 'success');
+  }
+
+  function downloadTemplateCsv() {
+    const headers = [
+      'Serial Number',
+      'Invoice Number',
+      'Model Name',
+      'Customer Name',
+      'Vendor Name',
+      'Vehicle Number',
+      'Transporter Name',
+      'Invoice Date',
+      'LR Number',
+      'Scan Date',
+      'Scan Time',
+      'Delivered Date',
+      'Duplicate'
+    ];
+    const blob = new Blob(['\uFEFF' + headers.join(',') + '\r\n'], { type: 'text/csv;charset=utf-8;' });
+    triggerDownload(blob, 'Serial_WMS_Upload_Template.csv');
+    showToast('Downloaded blank CSV upload template (.csv).', 'success');
+  }
+
   function exportJsonBackup(recordsToExport) {
     const payload = {
       format: 'serial-number-wms-backup-v1',
@@ -2517,6 +2588,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
                   <button class="dropdown-item" data-action="export-filtered-csv">
                     <strong>Export Filtered CSV (.csv)</strong>
                     <span>Universal spreadsheet compatible CSV</span>
+                  </button>
+                  <button class="dropdown-item" data-action="download-template-xlsx">
+                    <strong>Download Upload Format (.xlsx)</strong>
+                    <span>Blank Excel template with column instructions</span>
                   </button>
                   <button class="dropdown-item" data-action="export-json">
                     <strong>Export Full Backup (.json)</strong>
@@ -3739,6 +3814,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
               <button class="btn btn-xs" data-action="close-modal">✕</button>
             </div>
             <div class="modal-body">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--primary-soft); border:1px solid var(--primary-border); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:14px;">
+                <div style="font-size:12px; color:var(--primary-hover);">
+                  <strong>Need the blank upload format?</strong>
+                  Download the template with exact column headers (plus an Instructions sheet), fill your rows, then upload it below.
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-primary" data-action="download-template-xlsx">Download Format (.xlsx)</button>
+                  <button type="button" class="btn btn-sm" data-action="download-template-csv">Download Format (.csv)</button>
+                </div>
+              </div>
+
               <div id="import-dropzone" class="dropzone">
                 <input id="import-file-input" type="file" accept=".xlsx,.xls,.csv,.json" style="display:none;" />
                 <p style="margin:0 0 6px; font-weight:700; font-size:15px;">
@@ -4867,6 +4953,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           break;
         case 'open-import':
           state.modal = { type: 'import', data: null };
+          render();
+          break;
+        case 'download-template-xlsx':
+          state.exportMenuOpen = false;
+          downloadTemplateExcel();
+          render();
+          break;
+        case 'download-template-csv':
+          state.exportMenuOpen = false;
+          downloadTemplateCsv();
           render();
           break;
         case 'confirm-import':
